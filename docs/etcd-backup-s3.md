@@ -21,13 +21,13 @@ spec:
   rkeConfig:
     etcd:
       snapshotRetention: 5            # LOCAL snapshots kept per etcd node
-      snapshotScheduleCron: "0 */5 * * *"
+      snapshotScheduleCron: "0 */5 * * *"   # every 5 HOURS (minute 0 of hours 0,5,10,...)
       s3:
         endpoint: "storage.googleapis.com"
         region: "us-central1"
         bucket: "rke2-etcd-snapshots"
         folder: "<per-cluster-prefix>"
-        cloudCredentialName: "fleet-default:etcd-s3-creds"
+        cloudCredentialName: "etcd-s3-creds"
         retention: 10                 # S3 objects kept CLUSTER-WIDE (2.14+)
         # endpointCA: |               # only for private S3 backends w/ custom CA
         # skipSSLVerify: true         # emit only when true (see template note)
@@ -41,7 +41,10 @@ opt in; the commented defaults match what Rancher injects anyway, so
 enabling it as-is is drift-neutral.
 
 Credential material never appears in git or in the Cluster spec.
-`cloudCredentialName` points at a Secret (format `namespace:name`) with:
+`cloudCredentialName` is the **bare Secret name**, resolved in the Cluster CR's own
+namespace (`fleet-default` for GitOps-provisioned clusters). Do **not** prefix it with
+`namespace:` — the admission webhook prefixes the namespace itself and a prefixed value
+fails with `secret fleet-default/fleet-default:... is not found` (verified live 2026-12-08). The Secret:
 
 | key | required | notes |
 | --- | --- | --- |

@@ -171,10 +171,10 @@ extraChartValues:
 # counts S3 objects cluster-wide, `snapshotRetention` local files per node.
 #
 # etcd:
-#   snapshotScheduleCron: "0 */5 * * *"
+#   snapshotScheduleCron: "0 */5 * * *"   # every 5 HOURS (cron: minute 0, hours */5)
 #   snapshotRetention: 5
 #   s3:
-#     cloudCredentialName: "fleet-default:etcd-s3-creds"
+#     cloudCredentialName: "etcd-s3-creds"  # BARE name; secret lives in the cluster CR ns
 #     endpoint: "storage.googleapis.com"   # GCS interop: XML API endpoint
 #     region: "us-central1"                # GCS: any string signs OK; use bucket location
 #     bucket: "rke2-etcd-snapshots"

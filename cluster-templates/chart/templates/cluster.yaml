@@ -77,7 +77,7 @@ spec:
         {{- /* Emit booleans ONLY when true: Rancher's provisioning normalizer
              strips false-valued machinePools booleans, so an always-rendered
              `false` makes Fleet count the Cluster as Modified forever. Omitted
-             == false for these fields (validated live on 2.14.3). */}}
+             == false for these fields (observed on Rancher 2.14.3). */}}
         {{- if $pool.controlplane }}
         controlPlaneRole: true
         {{- end }}

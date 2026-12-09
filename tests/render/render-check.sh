@@ -260,4 +260,60 @@ print(f"PASS  upgradeStrategy confined to {cluster} (+{len(added)} policy lines)
       f"{len(config_docs)} machine-config documents identical and free of the field")
 PY
 
+# 5. etcd snapshots: the stanza is CLUSTER POLICY. Enabling the block must
+#    add it to the Cluster CR only, leaving every machine-config document
+#    byte-identical - an etcd field that ever reached machine config would
+#    roll every pool exactly like an image pin does (see header).
+etcd_fixture() {
+  { cat "${values}/base.yaml"; cat <<'ETCD'
+etcd:
+  snapshotScheduleCron: "0 */12 * * *"
+  snapshotRetention: 5
+  s3:
+    cloudCredentialName: "render-check-creds"
+    endpoint: "s3.example.invalid"
+    region: "us-east-1"
+    bucket: "render-check-bucket"
+    folder: "render-check-cluster"
+    retention: 10
+ETCD
+  } > "$1"
+}
+etcd_fixture "${tmp}/etcd.yaml"
+render "${tmp}/etcd.yaml" > "${tmp}/etcd.render.yaml"
+python3 - "${tmp}/base.render.yaml" "${tmp}/etcd.render.yaml" <<'PY'
+import re, sys
+
+def docs(path):
+    out = {}
+    for chunk in open(path).read().split("\n---\n"):
+        m = re.search(r"^  name: (\S+)$", chunk, re.M)
+        if m:
+            out[m.group(1)] = chunk.rstrip() + "\n"
+    return out
+
+base, with_etcd = docs(sys.argv[1]), docs(sys.argv[2])
+assert base.keys() == with_etcd.keys(), f"object set changed: {set(base) ^ set(with_etcd)}"
+cluster = next(n for n in with_etcd if "apiVersion: provisioning.cattle.io" in with_etcd[n])
+for name, doc in with_etcd.items():
+    if name != cluster:
+        assert base[name] == doc, f"{name}: enabling etcd changed machine config - it would roll every pool"
+        assert "render-check-bucket" not in doc and "snapshotScheduleCron" not in doc, \
+            f"{name}: etcd config leaked into machine config"
+c_base, c_etcd = base[cluster], with_etcd[cluster]
+added = [l for l in c_etcd.splitlines() if l not in c_base.splitlines()]
+removed = [l for l in c_base.splitlines() if l not in c_etcd.splitlines()]
+assert not removed, f"{cluster}: enabling etcd REMOVED lines: {removed}"
+keys = ("etcd", "snapshotScheduleCron", "snapshotRetention", "s3", "cloudCredentialName",
+        "endpoint", "region", "bucket", "folder", "retention", "disableSnapshots",
+        "endpointCA", "skipSSLVerify")
+assert added and all(l.strip().split(":")[0] in keys for l in added), \
+    f"{cluster}: delta not confined to the etcd block: {added}"
+for must in ('bucket: "render-check-bucket"', 'folder: "render-check-cluster"',
+             'cloudCredentialName: "render-check-creds"', 'endpoint: "s3.example.invalid"'):
+    assert must in c_etcd, f"{cluster}: expected {must}"
+print(f"PASS  etcd block confined to {cluster} (+{len(added)} policy lines); "
+      f"{len(base)-1} machine-config documents identical")
+PY
+
 echo "OK      render gate clean"

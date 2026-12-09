@@ -154,33 +154,36 @@ extraChartValues:
     gateway:
       enabled: false
 
-# --- etcd snapshots / S3 backup target (OPTIONAL — disabled by default) ----
-# The `etcd:` block below lands at spec.rkeConfig.etcd on the provisioning
-# Cluster CR — the same slot the Rancher UI's etcd panel writes; Rancher
-# delegates the actual snapshotting to the downstream RKE2 engine. SHIPPED
-# COMMENTED ON PURPOSE: with the block absent the rendered CR is identical
-# to the pre-etcd chart (Rancher injects its own snapshot defaults), so
-# adopting this chart version is a no-op for existing clusters. Uncomment to
-# manage snapshot policy (and optionally an S3-compatible backup target)
-# declaratively — full recipe + citations: docs/etcd-backup-s3.md.
+# --- etcd snapshots / S3 backup target (OPTIONAL - disabled by default) ----
+# The `etcd:` block lands at spec.rkeConfig.etcd on the provisioning Cluster
+# CR - the same slot the Rancher UI's etcd panel writes; Rancher delegates
+# the snapshotting itself to the downstream RKE2 engine. SHIPPED COMMENTED ON
+# PURPOSE: with the block absent the rendered CR is identical to a chart
+# without this feature (Rancher injects its own snapshot defaults), so
+# adopting this chart version is a no-op for existing clusters - enabling it
+# on a LIVE cluster is one small commit (behavior: doc, section "Retrofit").
 #
-# Defaults shown MATCH what Rancher injects anyway (drift-neutral when you
-# uncomment them as-is). Rules that bite (details in the doc): one bucket or
-# folder PER CLUSTER; credentials NEVER in git — cloudCredentialName points
-# at a Secret (namespace:name) holding accessKey/secretKey; `retention`
-# counts S3 objects cluster-wide, `snapshotRetention` local files per node.
+# Rules that bite (full recipe + citations: docs/etcd-backup-s3.md):
+#   - one bucket or folder PER CLUSTER - Rancher lists/prunes whatever it
+#     finds at the target; shared prefixes cross-prune.
+#   - credentials NEVER in git: cloudCredentialName is the BARE Secret name
+#     (NO namespace prefix - the webhook prefixes the Cluster CR's namespace
+#     itself). The Secret (accessKey/secretKey) must already exist there.
+#   - `retention` counts S3 objects in this folder cluster-wide;
+#     `snapshotRetention` counts local files per etcd node.
 #
 # etcd:
-#   snapshotScheduleCron: "0 */5 * * *"   # every 5 HOURS (cron: minute 0, hours */5)
+#   snapshotScheduleCron: "0 */5 * * *"    # every 5 HOURS (cron: minute 0, hours */5)
 #   snapshotRetention: 5
 #   s3:
-#     cloudCredentialName: "etcd-s3-creds"  # BARE name; secret lives in the cluster CR ns
-#     endpoint: "storage.googleapis.com"   # GCS interop: XML API endpoint
-#     region: "us-central1"                # GCS: any string signs OK; use bucket location
-#     bucket: "rke2-etcd-snapshots"
-#     folder: "<unique-per-cluster-prefix>"
+#     cloudCredentialName: "<REPLACE_ME_CREDENTIAL_SECRET_NAME>"  # BARE name, e.g. etcd-s3-creds
+#     endpoint: "<REPLACE_ME_S3_ENDPOINT_HOST>"  # bare host, NO https:// (GCS interop: storage.googleapis.com)
+#     region: ""                           # SigV4 region; GCS interop: any value signs, bucket location recommended
+#     bucket: "<REPLACE_ME_BUCKET>"              # GCS: globally unique and dot-free
+#     folder: "<REPLACE_ME_CLUSTER_NAME>"        # one folder per cluster - use the cluster name
 #     retention: 10
-
+#     # endpointCA: ""                     # only for private backends with a custom CA
+#     # skipSSLVerify: false               # emitted into the CR only when true
 # --- Node pools (example: 3 CP @ 6 vCPU/6 GiB + 3 workers @ 6 vCPU/4 GiB) ---
 # Every pool may override the provider defaults above: imageName,
 # vmNamespace, networkName, disk (the root-disk size in GiB), diskBus,

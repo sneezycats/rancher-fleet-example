@@ -44,7 +44,7 @@ Credential material never appears in git or in the Cluster spec.
 `cloudCredentialName` is the **bare Secret name**, resolved in the Cluster CR's own
 namespace (`fleet-default` for GitOps-provisioned clusters). Do **not** prefix it with
 `namespace:` — the admission webhook prefixes the namespace itself and a prefixed value
-fails with `secret fleet-default/fleet-default:... is not found` (verified live 2026-12-08). The Secret:
+fails with `secret fleet-default/fleet-default:... is not found`. The Secret:
 
 | key | required | notes |
 | --- | --- | --- |
@@ -105,32 +105,32 @@ Cloud Storage speaks the S3 XML API to RKE2/Rancher — no GCP SDK involved:
   this block; the chart template emits `skipSSLVerify`/`disableSnapshots`
   only when true (same pitfall class as `machinePools` booleans).
 
-## Retrofitting an existing cluster (validated live 2026-12-09)
+## Retrofitting an existing cluster
 
 Adding this feature to an ALREADY-RUNNING cluster = create the credential
 Secret, then uncomment/fill the `etcd:` block in that cluster's `values.yaml`
-and push. Observed behavior on a live single-node cluster:
+and push. What to expect on a running cluster:
 
-- Fleet sync -> Cluster CR gains the `etcd.s3` stanza within ~1 min.
-- Rancher pushes a new node plan; **the VM is NOT replaced** - same machine,
-  uptime never breaks. The rke2-server SERVICE restarts ~1 min after sync to
-  pick up the rewritten `50-rancher.yaml`. On a single-node cluster that is a
-  brief API blip; the cluster never left Ready. Multi-node pools roll per the
-  pool's rollout strategy (not separately validated).
-- Snapshots upload immediately on the next schedule slot (or force one with
-  `rke2 etcd-snapshot save --name <x>` - it picks up the S3 config from the
-  drop-ins with no flags).
+- Fleet sync -> the Cluster CR gains the `etcd.s3` stanza within ~1 min.
+- Rancher pushes a new node plan; **machines are NOT replaced** - same VMs.
+  The rke2-server SERVICE restarts in place (~1 min after sync) to pick up
+  the rewritten `50-rancher.yaml`; pools roll per their rollout strategy.
+  Expect a brief API blip per node (single-node clusters: one blip total);
+  the cluster stays Ready throughout.
+- The first upload lands on the next schedule slot. To force one on a node:
+  `rke2 etcd-snapshot save --name <x>` - the CLI reads the S3 config from the
+  generated drop-ins, no flags needed.
 
 ## Do NOT split the etcd block into a separate values file
 
 Tempting (and Fleet advertises it): declaring `helm.valuesFiles` in the
 chart's fleet.yaml to carry `etcd-backup.yaml` as an independent add-on file.
-**Do not.** On the Fleet bundled with Rancher 2.14 (v0.15 line) `valuesFiles`
-is silently IGNORED for directory-chart bundles consumed via GitRepo
-`paths` - no error, the values just never merge, and the retrofit commit
-becomes a no-op (upstream issue rancher/fleet#2060 class). Additionally,
-explicitly listing `values.yaml` in `valuesFiles` BREAKS rendering entirely
-(nil `.Values` - the chart's built-in defaults are skipped). Keep the block
+**Do not.** On the Fleet bundled with Rancher 2.14 (v0.15 line) `valuesFiles` is
+silently IGNORED for directory-chart bundles consumed via GitRepo `paths`:
+no error, the values just never merge, so the retrofit commit becomes a
+silent no-op (upstream rancher/fleet#2060 class). Worse, explicitly listing
+`values.yaml` in `valuesFiles` BREAKS rendering entirely (nil `.Values` -
+the chart's built-in defaults are skipped). Keep the block
 in `values.yaml`; it ships commented there, so a retrofit is one small commit.
 
 ## Verify

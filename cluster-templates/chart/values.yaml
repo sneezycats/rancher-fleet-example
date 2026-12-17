@@ -122,7 +122,9 @@ harvesterCloudProvider:
 # renamed kubernetesIngressNginx -> kubernetesIngressNGINX in the 2026-06
 # chart line (present in the rke2-traefik chart shipped with v1.33.13); on
 # older RKE2 the lowercase key is the active one, and a wrong-case key
-# silently leaves the provider disabled.
+# silently leaves the provider disabled. (Dual Mode is DISTINCT from the
+# single-controller NGINX compatibility mode shipped below —
+# docs/ingress-nginx-compat-mode.md.)
 #
 # extraChartValues:
 #   rke2-traefik:
@@ -150,6 +152,28 @@ extraChartValues:
   rke2-traefik:
     providers:
       kubernetesGateway:
+        enabled: true
+      # NGINX compatibility provider (built into Traefik >= v3.6.2; the
+      # rke2-traefik chart hard-fails the install below that). Traefik
+      # itself registers as the controller for the nginx Ingress class:
+      # Ingresses with `ingressClassName: nginx` are served on the SAME
+      # web/websecure entrypoints, and ingress-nginx annotations are
+      # translated natively — no second controller, no port moves, no
+      # app-team yaml changes. This is NOT the "Dual Mode" recipe above
+      # (that runs both controllers side by side on a bridge class).
+      # The provider selects on the IngressClass OBJECT (spec.controller
+      # = k8s.io/ingress-nginx), which this chart does not create: until
+      # the ingress-nginx-compat/ bundle lands, the provider idles.
+      # Both key spellings are set because the 2026-06 chart line renamed
+      # the key (gate table: docs/ingress-nginx-compat-mode.md); each
+      # chart generation ignores the other's spelling (the chart ships no
+      # values.schema.json), so the pair is version-portable while a
+      # single wrong-case key silently disables the provider. Chart side
+      # effect of enabling: the chart's own rke2-ingress-nginx-migration
+      # bridge class is also created (harmless, unused here).
+      kubernetesIngressNginx:
+        enabled: true
+      kubernetesIngressNGINX:
         enabled: true
     gateway:
       enabled: false

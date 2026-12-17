@@ -1,0 +1,37 @@
+# NGINX-compat bundle -> a DOWNSTREAM workload cluster (same namespace
+# rule as gateway-traefik.yaml: the GitRepo lives where the target's
+# clusters.fleet object lives — fleet-default for provisioned clusters).
+#
+# OWN GitRepo + OWN path on purpose: the nginx IngressClass must not ride
+# the gateway-traefik bundle (that would couple the Gateway API chain to
+# the nginx-compat class; either feature must be adoptable without
+# actuating the other).
+#
+# PREREQUISITE: extraChartValues.rke2-traefik in
+# cluster-templates/chart/values.yaml must carry the
+# kubernetesIngressNginx(NGINX) enable — shipped enabled — or this class
+# binds to nothing and nginx-class Ingresses stay unserved.
+# DO NOT apply while a real ingress-nginx controller serves this class
+# (Dual Mode territory — use the migration bridge class instead:
+# docs/ingress-dual-mode.md).
+apiVersion: fleet.cattle.io/v1alpha1
+kind: GitRepo
+metadata:
+  name: <REPLACE_ME_CLUSTER>-ingress-nginx-compat
+  namespace: fleet-default
+spec:
+  # PRIVATE REPO: uncomment and create the HTTP Basic Auth secret first —
+  # see docs/git-credentials.md. The examples assume anon http clones of public
+  # repos, so this is commented out here.
+  # Secret must exist in the same namespace as the GitRepo CR
+  # clientSecretName: <REPLACE_ME-git-auth>
+  repo: https://<REPLACE_ME_GIT_HOST>/<org>/<repo>.git
+  branch: <REPLACE_ME_BRANCH>
+  paths:
+  - ingress-nginx-compat
+  targets:
+  # clusterName pins by the fleet Cluster object's NAME — human-readable,
+  # and it survives a same-name rebuild (a c-m-... id label regenerates per
+  # rebuild and strands the repo silently at 0/0; see longhorn.yaml and
+  # docs/gitrepo-fleet-clustertemplate.md).
+  - clusterName: <REPLACE_ME_CLUSTER>

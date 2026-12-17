@@ -3,7 +3,9 @@
 How to pick and configure the cluster's bundled ingress controller(s)
 through this repo — including the Rancher UI's "Dual Mode", where Traefik
 and Ingress-NGINX run beside each other as a migration bridge instead of a
-flag-day swap.
+flag-day swap. (The sibling question — serving `nginx`-class Ingresses with
+Traefik ALONE, via its built-in compatibility provider — is
+`docs/ingress-nginx-compat-mode.md`.)
 
 *Provenance: validated on a fresh dual-controller cluster build (Rancher
 2.14-era + RKE2 1.33 line) — both controllers confirmed serving; the

@@ -38,8 +38,9 @@ data continuity. **No UI clicks, no imperative tooling.** Scale changes simply a
 ├── fleet/bundles/longhorn/         # Longhorn bundle - ONE fleet.yaml: version pin + values
 ├── harvester-lb/                   # Harvester L4 LBs (IPPool + ingress LB; apiserver LB optional) — raw YAML
 ├── gateway-traefik/                # Gateway API on bundled Traefik (Gateway + demo HTTPRoute) — raw YAML
+├── ingress-nginx-compat/           # the nginx IngressClass for Traefik's compat provider — raw YAML
 ├── fleet/bundles/lhcc-rbac/        # OPTIONAL: guest identity for the Longhorn CAPI controller (see UPGRADE.md)
-├── resources/gitrepos/             # the GitRepo CRs (cluster + bare-metal + longhorn + LB + gateway)
+├── resources/gitrepos/             # the GitRepo CRs (cluster + bare-metal + longhorn + LB + gateway + nginx-compat)
 ├── scripts/                        # data layer + verification (baseline/verify)
 ├── tests/render/                   # render gate: proves a chart edit moves no render
 └── docs/                           # this approach, documented
@@ -75,7 +76,12 @@ data continuity. **No UI clicks, no imperative tooling.** Scale changes simply a
    the `gateway-traefik` GitRepo (`resources/gitrepos/gateway-traefik.yaml`)
    at the workload cluster — see `gateway-traefik/README.md` for the full
    chain (LB VIP -> hostPorts -> Traefik entrypoints -> Gateway ->
-   HTTPRoute) and its pitfalls.
+   HTTPRoute) and its pitfalls. Separately: the compat provider that serves
+   `ingressClassName: nginx` Ingresses is ON by default in
+   `extraChartValues`, but inert until the `ingress-nginx-compat` GitRepo
+   (`resources/gitrepos/ingress-nginx-compat.yaml`) lands its IngressClass —
+   apply it only where app teams still ship nginx-class YAML
+   (`docs/ingress-nginx-compat-mode.md`).
 7. **Target the cluster** once it is Ready: set the Longhorn GitRepo's
    selector to the auto-populated `management.cattle.io/cluster-name:
    <c-m-clusterid>` (the CLUSTER-NAME column of `kubectl get
@@ -146,6 +152,10 @@ Longhorn CAPI controller — see UPGRADE.md before wiring it.
   single (traefik / ingress-nginx / none) and Dual Mode — both controllers
   side by side (ports split + NGINX-compatibility provider + migration
   class), matching what the Rancher UI writes.
+- `docs/ingress-nginx-compat-mode.md` — serving `ingressClassName: nginx`
+  with Traefik alone (compat provider + the one-manifest class bundle):
+  chart-key case gate, selection semantics, annotation-coverage limits,
+  blast radius — and how it differs from Dual Mode.
 - `docs/image-bake.md` — what the golden image changes vs upstream, and why
   (immutable `/`, masked autopatch, cloud-final fix).
 - `docs/custom-sl-micro-longhorn-image.md` — full step-by-step golden-image bake

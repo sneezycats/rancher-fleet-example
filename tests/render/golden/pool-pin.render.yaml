@@ -22,6 +22,10 @@ spec:
         providers:
           kubernetesGateway:
             enabled: true
+          kubernetesIngressNGINX:
+            enabled: true
+          kubernetesIngressNginx:
+            enabled: true
     machineGlobalConfig:
       cni: cilium
       ingress-controller: traefik

@@ -1,0 +1,21 @@
+# The nginx IngressClass that Traefik's NGINX compatibility provider
+# selects on (spec.controller = k8s.io/ingress-nginx is the match key;
+# the class NAME is what Ingresses reference via spec.ingressClassName).
+# The bundled rke2-traefik chart ENABLES the provider from
+# extraChartValues (cluster-templates/chart/values.yaml) but does NOT
+# create this object — without it the provider idles and nginx-class
+# Ingresses are ignored (selection is class-object-based).
+#
+# One class, one controller: do NOT apply this bundle while a real
+# ingress-nginx deployment is serving the nginx class — that overlap is
+# the Dual-Mode situation and it uses the rke2-ingress-nginx-migration
+# bridge class instead (docs/ingress-dual-mode.md).
+#
+# Full mechanics + annotation-coverage caveats:
+# docs/ingress-nginx-compat-mode.md.
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: nginx
+spec:
+  controller: k8s.io/ingress-nginx

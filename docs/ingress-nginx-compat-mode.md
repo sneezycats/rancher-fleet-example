@@ -135,6 +135,49 @@ and/or delete the compat GitRepo (the `nginx` class goes with the bundle).
 Unserved `nginx`-class Ingresses simply stop answering — they cannot
 misroute to the traefik provider.
 
+## "Looks like nginx" — reading the post-enable state
+
+After both pieces land, `kubectl get ingressclass` shows THREE classes and
+reads like ingress-nginx came back. It did not:
+
+| Class | Controller | Served by | Status |
+|---|---|---|---|
+| `traefik` | `traefik.io/ingress-controller` | Traefik standard provider | default class, unchanged |
+| `nginx` | `k8s.io/ingress-nginx` | Traefik compat provider (SAME pods) | the working switch |
+| `rke2-ingress-nginx-migration` | `rke2.cattle.io/ingress-nginx-migration` | nothing here | chart side effect, inert |
+
+The migration class comes from the chart's `migrationClass.yaml`, gated
+only on the provider being enabled — it exists for the official Dual-Mode
+flow (where the provider's class args are repointed at it instead of
+`nginx`, docs/ingress-dual-mode.md). With the shipped configuration the
+provider selects classes by `spec.controller == k8s.io/ingress-nginx`
+(name-matching, `ingressClassByName`, is off), so the migration class is
+never matched: it is NOT required for the `nginx` class to work, Ingresses
+assigned to it get no controller at all, and deleting it just makes it
+reappear on the next helm sync. Its presence is a harmless tell that the
+compat provider is enabled.
+
+Prove who serves the `nginx` class (no nginx control plane exists):
+
+```bash
+kubectl -n kube-system get pods,ds | grep -i ingress-nginx     # empty
+kubectl -n kube-system get ds rke2-traefik \
+  -o jsonpath='{.spec.template.spec.containers[0].args}' | tr , '\n' | grep nginx
+curl -s -o /dev/null -w '%{http_code}\n' http://<ingress-node>/ping      # 200
+curl -s -o /dev/null -w '%{http_code}\n' http://<ingress-node>/healthz   # 404
+```
+
+Secondary tells: nginx-class Ingresses show no ADDRESS column (the
+provider's `publishService` ships disabled), and the web port answers
+`/ping` (Traefik) but 404s `/healthz` (the ingress-nginx health route).
+The `rke2-traefik` pods cannot be `exec`'d for this — the hardened image
+is shellless; probe the node's web hostPort (container :8000 is mapped to
+node :80 in the stock chart).
+
+Two traps this optics creates: do NOT delete the `nginx` class as
+leftover-cleanup (it is the live switch for app-team YAML), and do NOT
+retarget YAML at the migration class expecting a second Traefik lane.
+
 ## Verify
 
 ```bash

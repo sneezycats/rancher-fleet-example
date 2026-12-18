@@ -25,6 +25,17 @@ kubectl get ingressclass        # nginx appears beside traefik
 # ingressClassName: nginx, then curl an ingress node on the web port.
 ```
 
+A three-class `kubectl get ingressclass` is the expected healthy output —
+`traefik` (default), `nginx` (this bundle), and
+`rke2-ingress-nginx-migration` (the chart's Dual-Mode bridge class, a
+side effect of enabling the provider: it is inert here — nothing serves it
+and nothing should target YAML at it; deleting it only makes it reappear
+on the next helm sync). The output reads like ingress-nginx is installed;
+it is not — the `nginx` class is served by Traefik's pods (tells: no
+ingress-nginx pods exist, `--providers.kubernetesingressnginx` args on the
+rke2-traefik DaemonSet, no ADDRESS column on nginx-class Ingresses).
+Docs/ingress-nginx-compat-mode.md § "Looks like nginx".
+
 Rollback: delete the GitRepo (class object goes with the bundle). If the
 compat provider should also go, null the two `kubernetesIngressNginx*`
 keys in values.yaml — a chartValues-only edit; Traefik redeploys, no
